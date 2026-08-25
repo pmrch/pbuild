@@ -85,7 +85,7 @@ static i32 CreateDirectoryWin(const char *path) {
 }
 
 static bool PathExistsWin(const char *path) {
-    DWORD attrs = GetFileAttributesA(path);
+    DWORD attrs = GetFileAttributes(path);
     if (attrs == INVALID_FILE_ATTRIBUTES) {
         LOG_DEBUG("Directory at <%s> not found", path);
         return false;
@@ -314,6 +314,33 @@ bool is_path_valid(const char *path) {
     return is_path_valid_unix(path);
 
     #endif
+}
+
+char* get_obj_name(char *const files_ptr, char *const builddir) {
+    char tmp_buf[PATH_MAX / 2] = { 0 };
+    char final_buf[PATH_MAX] = { 0 };
+    usize bufsize = sizeof(tmp_buf);
+
+    // Points to the start of the filename
+    const char *srcfile = strrchr(files_ptr, (i32)'/');
+    if (srcfile == NULL) { return NULL; }
+    const char *base_start = srcfile + 1;
+
+    const char *ext = strchr(srcfile, '.');
+    if (ext != NULL) {
+        usize base_len = (usize)(ext - base_start);
+        memcpy(tmp_buf, base_start, base_len);
+
+        tmp_buf[base_len] = '\0';
+        strcat_cross(tmp_buf, bufsize, ".o");
+    } else {
+        memcpy(tmp_buf, base_start, strlen(base_start));
+        tmp_buf[strlen(base_start)] = '\0';
+        strcat_cross(tmp_buf, bufsize, ".o");
+    }
+
+    snprintf(final_buf, sizeof(final_buf), "%s/%s", builddir, tmp_buf);
+    return strdup_cross(final_buf);
 }
 
 void join_path(char *restrict path, const char *restrict child) {

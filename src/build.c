@@ -2,6 +2,7 @@
 #include <stddef.h>
 
 #include "build.h"
+#include "thread.h"
 #include "utils.h"
 #include "path.h"
 #include "log.h"
@@ -18,7 +19,7 @@ extern char **environ;
 
 static void *compile_one_unix(void *const args) {
     if (args == NULL) {
-        LOG_ERROR("%s", "Cannot compile file, no args were provided");
+        perror("Cannot compile file, no args were provided");
         return NULL;
     }
 
@@ -34,92 +35,108 @@ static void *compile_one_unix(void *const args) {
     int out_pipe[2]; // For stdout
     int err_pipe[2]; // For stderr
 
-    if (pipe(out_pipe) < 0 || pipe(err_pipe) < 0) {
-        perror("pipe failed");
+    // Setup task output buffers
+    posix_spawn_file_actions_t actions;
+    i32 prepared = prepare_task_unix(&actions, out_pipe, err_pipe);
+    if (prepared != 0) {
+        perror("Failed to prepare UNIX task");
         return NULL;
     }
 
-    // Set up spawn file actions
-    posix_spawn_file_actions_t actions;
-    posix_spawn_file_actions_init(&actions);
-
-    // Route child's stdout (1) to out_pipe's write-end
-    posix_spawn_file_actions_adddup2(&actions, out_pipe[1], STDOUT_FILENO);
-    posix_spawn_file_actions_addclose(&actions, out_pipe[1]);
-    posix_spawn_file_actions_addclose(&actions, out_pipe[0]); // Child doesn't need read-end
-
-    // Route child's stderr (2) to err_pipe's write-end
-    posix_spawn_file_actions_adddup2(&actions, err_pipe[1], STDERR_FILENO);
-    posix_spawn_file_actions_addclose(&actions, err_pipe[1]);
-    posix_spawn_file_actions_addclose(&actions, err_pipe[0]); // Child doesn't need read-end
-
     pid_t pid;
+    pthread_mutex_lock(arguments->lock);
+    LOG_INFO("Compiling %s", arguments->final_cmd);
+    pthread_mutex_unlock(arguments->lock);
+
     i32 status = posix_spawnp(&pid, argv->strings[0], &actions, NULL, argv->strings, environ);
+    waitpid(pid, &status, 0);
     
-    if (status == 0) {
-        
+    if (WIFEXITED(status)) {
+        dprintf(STDERR_FILENO, "[WAIT] pid=%d exited status=%d\n", pid, WEXITSTATUS(status));
+    } else if (WIFSIGNALED(status)) {
+        dprintf(STDERR_FILENO, "[WAIT] pid=%d killed by signal=%d\n", pid, WTERMSIG(status));
+    }
 
-        waitpid(pid, &status, 0);
-    } else { LOG_ERROR("Failed to spawn thread <%u>", arguments->thread_id); }
+    // Parent doesn't write to these pipes.
+    close(out_pipe[1]);
+    close(err_pipe[1]);
 
+    char buf[4096];
+    ssize_t n;
+
+    while ((n = read(err_pipe[0], buf, sizeof(buf) - 1)) > 0) {
+        buf[n] = '\0';
+        dprintf(STDERR_FILENO, "[child stderr] %s", buf);
+    }
+
+    pthread_mutex_lock(arguments->lock);
     free_split(argv);
+    LOG_VERBOSE("[pipe] err_pipe=%p [0]=%d [1]=%d", (void *)err_pipe, err_pipe[0], err_pipe[1]);
+    pthread_mutex_unlock(arguments->lock);
+
     close(out_pipe[0]);
     close(err_pipe[0]);
+
+    free(arguments->final_cmd);
+    free(args);
+    posix_spawn_file_actions_destroy(&actions);
     return NULL;
 }
+
 
 static i32 compile_code_unix(DynStrArr *src_files, const char *cmd, usize num_jobs, const char *cwd) {
     if (src_files == NULL || cmd == NULL || cwd == NULL) { return -1; }
     mutex mut = PTHREAD_MUTEX_INITIALIZER;
-
-    char destdir_stack[PATH_MAX / 2] = { 0 };
-    char tmp_buf[PATH_MAX / 2] = { 0 };
-    char final_buf[PATH_MAX] = { 0 };
+    char build_dir[PATH_MAX / 2] = { 0 };
 
     // Leftover slash for preventing the use of another strcat
-    snprintf(destdir_stack, sizeof(destdir_stack), "%s/%s", cwd, "build"); 
+    snprintf(build_dir, sizeof(build_dir), "%s/%s", cwd, "build"); 
     usize len = (src_files->len < num_jobs) ? src_files->len : num_jobs;
 
     ThreadPool *tpool = create_thread_pool(len);
     if (tpool == NULL) { return -1; }
 
     char **files_ptr = src_files->data;
+    usize remaining = src_files->len;
     usize thread_id = 0;
 
-    if (src_files->len < num_jobs) {
-        for (usize i = 0; i < src_files->len; i++) {
+    while (remaining > 0) {
+        if (atomic_load(&tpool->running) < len) {
             CompileArgs *args = (CompileArgs *)malloc(sizeof(CompileArgs));
             if (args == NULL) { free_thread_pool(tpool); return -1; }
 
-            // Points to the start of the filename
-            const char *srcfile = strrchr(*files_ptr, (i32)'/');
-            if (srcfile == NULL) { free_thread_pool(tpool); return -1; }
-            const char *base_start = srcfile + 1;
-
-            const char *ext = strchr(srcfile, '.');
-            if (ext != NULL) {
-                usize base_len = (usize)(ext - base_start);
-                mempcpy(tmp_buf, base_start, base_len);
-
-                tmp_buf[base_len] = '\0';
-                strcat_cross(tmp_buf, sizeof(tmp_buf), ".o");
-            } else {
-                memcpy(tmp_buf, base_start, strlen(base_start));
-                tmp_buf[strlen(base_start)] = '\0';
-                strcat_cross(tmp_buf, sizeof(tmp_buf), ".o");
-            }
-
-            snprintf(final_buf, sizeof(final_buf), "%s/%s", destdir_stack, tmp_buf);
-            char *final_cmd = finish_compiler_command(cmd, *files_ptr++, final_buf);
-            if (final_cmd == NULL) { return -1; }
+            char *target_dir = get_obj_name(*files_ptr, build_dir);
+            char *final_cmd = finish_compiler_command(cmd, *files_ptr++, target_dir);
+            if (final_cmd == NULL) { free_thread_pool(tpool); return -1; }
+            free(target_dir);
 
             args->final_cmd = final_cmd;
-            fill_compile_args(args, &mut, (u16)thread_id++);
-            pthread_create(&tpool->pool[i], NULL, compile_one, (void*)args);
-        }
+            fill_compile_args(args, &mut, (u16)thread_id);
+
+            --remaining;
+            atomic_fetch_add(&tpool->running, 1);
+
+            pthread_mutex_lock(&mut);
+            LOG_DEBUG("ABOUT TO CREATE: tpool=%p pool=%p thread_id=%zu len=%zu args=%p running=%zu",
+                (void *)tpool, (void *)tpool->pool, thread_id, len, (void *)args, atomic_load(&tpool->running)
+            );
+
+            pthread_mutex_unlock(&mut);
+            i32 created = pthread_create(&tpool->pool[thread_id], NULL, compile_one, (void*)args);
+            thread_id++;
+            
+            if (created != 0) { 
+                atomic_fetch_sub(&tpool->running, 1);
+                continue; 
+            }
+        } else { usleep(500); }
     }
 
+    LOG_DEBUG("EXITED THE FIRST LOOP ON THREAD ID %zu!", thread_id);
+    while (thread_id > 0) { pthread_join(tpool->pool[--thread_id], NULL); }
 
+    LOG_DEBUG("EXITED THE SECOND LOOP ON THREAD ID %zu!", thread_id);
+    free_thread_pool(tpool);
     return 0;
 }
 
@@ -130,7 +147,8 @@ static char* finish_compiler_command_unix(const char *cmd, const char *src, cons
         return NULL;
     }
 
-    usize final_size = (strlen(cmd) + strlen(src) + strlen(dest)) * 2;
+    // Without the 15 it's somehow truncated since the string literal format extends it
+    usize final_size = (strlen(cmd) + strlen(src) + strlen(dest)) + 16;
     char *final_command = (char *)malloc(final_size);
 
     if (final_command == NULL) {
@@ -209,31 +227,6 @@ i32 compile_code(const char *base_cmd, const char *cwd, const usize num_jobs) {
     (void)num_jobs;
 
     return 0;
-}
-
-ThreadPool *create_thread_pool(usize poolsize) {
-    ThreadPool *tpool = (ThreadPool *)malloc(sizeof(ThreadPool));
-    if (tpool == NULL) {
-        LOG_ERROR("%s", "Couldn't allocate memory for thread pool!");
-        return  NULL;
-    }
-
-    tpool->pool = (thread*)malloc(sizeof(thread) * poolsize);
-    if (tpool->pool == NULL) { 
-        LOG_ERROR("%s", "Failed to initialize thread pool!");
-        return NULL; 
-    }
-
-    tpool->running = 0;
-    return tpool;
-}
-
-void free_thread_pool(ThreadPool *tpool) {
-    if (tpool == NULL) { return; }
-    if (tpool->pool != NULL) { free(tpool->pool); }
-    if (tpool->lock != NULL) { free(tpool->lock); }
-
-    free(tpool);
 }
 
 

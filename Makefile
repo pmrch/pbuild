@@ -13,22 +13,23 @@ STRICT_FLAGS_GCC = -Wall -Wextra -Wpedantic -Werror -Wuninitialized -Wmaybe-unin
 	-Wunused -Wunused-function -Wunused-variable -Wunused-parameter -Wduplicated-cond \
 	-Wduplicated-branches -Wlogical-op -Wno-padded -Wno-declaration-after-statement -Wno-keyword-macro
 
-STRICT_FLAGS_CLANG = -Wall -Wextra -Wpedantic -Werror -Wuninitialized -Wold-style-definition           \
-	-Wsign-conversion -Wcast-align -Wcast-qual -Wstrict-aliasing=2 -Wpointer-arith -Warray-bounds      \
-	-Wnull-dereference -Wmissing-prototypes -Wstrict-prototypes -Wconversion -Wredundant-decls -Wvla   \
-	-Wshadow -Wundef -Wformat=2 -Wformat-security -Wwrite-strings -Wdouble-promotion -Wfloat-equal     \
-	-Wswitch-enum -Wswitch-default -Wunused -Wunused-function -Wunused-variable -Wunused-parameter     \
-	-Wno-padded -Wno-declaration-after-statement -Weverything -Wno-jump-misses-init -Wno-unsafe-buffer-usage \
-	-Wno-disabled-macro-expansion -Wno-unknown-warning-option -Wno-unused-macros -Wno-keyword-macro
+STRICT_FLAGS_CLANG = -Wall -Wextra -Wpedantic -Werror -Wuninitialized -Wold-style-definition              \
+	-Wsign-conversion -Wcast-align -Wcast-qual -Wstrict-aliasing=2 -Wpointer-arith -Warray-bounds         \
+	-Wnull-dereference -Wmissing-prototypes -Wstrict-prototypes -Wconversion -Wredundant-decls -Wvla      \
+	-Wshadow -Wundef -Wformat=2 -Wformat-security -Wwrite-strings -Wdouble-promotion -Wfloat-equal        \
+	-Wswitch-enum -Wswitch-default -Wunused -Wunused-function -Wunused-variable -Wunused-parameter        \
+	-Wno-padded -Wno-declaration-after-statement -Weverything -Wno-unsafe-buffer-usage -Wno-keyword-macro \
+	-Wno-disabled-macro-expansion -Wno-unused-macros
 
 # Combine with standard flags and optimization
 OPTIMIZED = -O3 -march=native -flto -ffast-math
 DEBUG = -fsanitize=address -O0 -g
 POSIX = -D_DEFAULT_SOURCE
-CFLAGS = -std=c23 $(STRICT_FLAGS_GCC) $(POSIX) -Iinclude -MMD -MP -DLOG_LEVEL=5 $(OPTIMZIED)
+CFLAGS = -std=c23 $(STRICT_FLAGS_GCC) $(POSIX) -Iinclude -MMD -MP -DLOG_LEVEL=0 $(OPTIMIZED)
 
 # Linker flags (for libraries)
-LDFLAGS = -fsanitize=address
+LDFLAGS = -flto -static
+#LDFLAGS = -fsanitize=address
 
 # Target definition
 SRC := $(shell find src -name '*.c')

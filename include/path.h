@@ -18,13 +18,14 @@ char* get_cwd(void);
 
 // Returned buffer is strdup()'d, caller must free() it
 char* get_basename(char *abs_path);
-i32 gather_source_files(DynStrArr *target, const char *srcdir);
+char* get_obj_name(char *const files_ptr, char *const builddir);
 // clang-format on
 
 bool path_exists(const char *path);
 bool is_path_valid(const char *path);
 
 i32  create_directory(const char *path);
+i32  gather_source_files(DynStrArr *target, const char *srcdir);
 void join_path(char *restrict path, const char *restrict child);
 
 #endif

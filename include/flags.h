@@ -33,7 +33,7 @@
 #define STRICT_FLAGS_UNIX MODERATE_FLAGS_UNIX " " \
     "-Wcast-qual -Wpointer-arith -Warray-bounds -Wnull-dereference -Wvla -Wformat-security -Wwrite-strings "\
     "-Wdouble-promotion -Wfloat-equal -Wswitch-default -Wunused -Wunused-function -Wunused-variable -Wunused-parameter " \
-    "-Wno-padded -Wno-declaration-after-statement -Wno-jump-misses-init"
+    "-Wno-padded -Wno-declaration-after-statement -Wno-jump-misses-init -Wno-keyword-macro"
 
 // ======================================================
 // =                MSVC-specific flags                 =

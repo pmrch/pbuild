@@ -80,7 +80,7 @@ SplitString* split(const char *str, i32 chr) {
         return NULL;
     }
 
-    ss->strings = (char**)malloc(sizeof(char*) * (strlen(str) + 1));
+    ss->strings = (char**)malloc(sizeof(char*) * (strlen(str) + 2));
     if (ss->strings == NULL) {
         LOG_ERROR("%s", "Failed to allocate string array within SplitString");
         free(ss);
@@ -116,6 +116,7 @@ SplitString* split(const char *str, i32 chr) {
         ptr = (delim + 1);
     }
 
+    ss->strings[ss->num_split] = NULL;
     return ss;
 }
 
@@ -263,7 +264,7 @@ void free_split(SplitString* ss) {
 
     if (ss->strings != NULL && ss->num_split > 0) {
         for (usize i = 0; i < ss->num_split; i++) {
-            LOG_VERBOSE("Freeing the %zu. string in SplitString", i);
+            //LOG_VERBOSE("Freeing the %zu. string in SplitString", i);
             free(ss->strings[i]);
         }
 
