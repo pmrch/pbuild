@@ -16,6 +16,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 
+wchar_t *Utf8ToWChar(const char *utf8Str);
+
 #else
 #include <unistd.h>
 
@@ -121,7 +123,7 @@ const char *get_best_isa(void);
 
 // clang-format off
 // Dynamic array utils
-DynStrArr* new_str_vec();
+DynStrArr* new_str_vec(void);
 void free_str_vec(DynStrArr *arr);
 
 // If elem was heap allocated, you have free it after function call
@@ -146,7 +148,7 @@ void normalize_whitespaces(char *restrict s);
 void to_lowercase(char *restrict str);
 void strip_quotes(char *restrict s);
 void free_split(SplitString *ss);
-void cleanup_test();
+void cleanup_test(void);
 
 i32 create_test_file(void);
 i32 free_all_no_vargs(ToFree objects[], const usize count);

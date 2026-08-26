@@ -1,5 +1,13 @@
 # Compiler choice
-CC = gcc
+CC ?= gcc
+
+# Detect Compiler Type (gcc vs clang)
+COMPILER_NAME := $(shell $(CC) --version 2>/dev/null | head -n 1)
+ifneq ($(findstring clang,$(COMPILER_NAME)),)
+    IS_CLANG := 1
+else
+    IS_CLANG := 0
+endif
 
 # Strict Flag Collection
 # -Werror: Turn warnings into errors
@@ -21,18 +29,31 @@ STRICT_FLAGS_CLANG = -Wall -Wextra -Wpedantic -Werror -Wuninitialized -Wold-styl
 	-Wno-padded -Wno-declaration-after-statement -Weverything -Wno-unsafe-buffer-usage -Wno-keyword-macro \
 	-Wno-disabled-macro-expansion -Wno-unused-macros
 
+# Select strict flags based on active compiler
+ifeq ($(IS_CLANG),1)
+    STRICT_FLAGS := $(STRICT_FLAGS_CLANG)
+else
+    STRICT_FLAGS := $(STRICT_FLAGS_GCC)
+endif
+
 # Combine with standard flags and optimization
 OPTIMIZED = -O3 -march=native -flto -ffast-math
 DEBUG = -fsanitize=address -O0 -g
 POSIX = -D_DEFAULT_SOURCE
-CFLAGS = -std=c23 $(STRICT_FLAGS_GCC) $(POSIX) -Iinclude -MMD -MP -DLOG_LEVEL=0 $(OPTIMIZED)
 
-# Linker flags (for libraries)
+LOG_LEVEL ?= 0
+CFLAGS = -std=c23 $(STRICT_FLAGS_GCC) $(POSIX) -Iinclude -MMD -MP -DLOG_LEVEL=$(LOG_LEVEL) $(OPTIMIZED)
+
+# Linker flags
 LDFLAGS = -flto -static
 #LDFLAGS = -fsanitize=address
 
 # Target definition
-SRC := $(shell find src -name '*.c')
+ALL_SRC := $(shell find src -name '*.c')
+
+# Exclude platform files from the main list
+SRC := $(filter-out src/%_win32.c, $(ALL_SRC))
+
 OBJ := $(patsubst src/%.c,build/%.o,$(SRC))
 TARGET = pbuild
 

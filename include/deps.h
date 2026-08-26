@@ -8,7 +8,7 @@
 
 // clang-format off
 #ifdef _MSC_VER
-char* locate_vcpkg_lib();
+char* locate_vcpkg_lib(void);
 #endif
 // clang-format on
 

@@ -1,5 +1,4 @@
 #include <stdlib.h>
-#include <string.h>
 
 #include "utils.h"
 #include "log.h"
@@ -46,7 +45,7 @@ i32 str_vec_push(DynStrArr *restrict arr, const char *elem) {
         if (temp_data != NULL) { arr->data = temp_data; }
     }
 
-    arr->data[arr->len++] = strdup(elem);
+    arr->data[arr->len++] = strdup_cross(elem);
     return 0;
 }
 

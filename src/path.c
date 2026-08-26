@@ -9,8 +9,10 @@
 
 #ifdef _MSC_VER
     #define PATH_SEP "\\"
+    #define OBJ_EXT ".obj"
 #else
     #define PATH_SEP "/"
+    #define OBJ_EXT ".o"
 #endif
 
 #undef strchr
@@ -67,7 +69,11 @@ static bool IsPathValidWin(const char *path) {
         ++ptr;
     }
 
+    // Decrement to exclude the first member, e.g. "D:\"
+    dirDepth--;
+
     if ((dirDepth > numBackslashes) || dirDepth == 0) {
+        LOG_ERROR("Number of backslashes and dir depth were incorrect! dirDepth: %zu | numBackslashes: %zu", dirDepth, numBackslashes);
         return false;
     }
 
@@ -75,9 +81,15 @@ static bool IsPathValidWin(const char *path) {
 }
 
 static i32 CreateDirectoryWin(const char *path) {
-    if (CreateDirectory(path, NULL)) { return 0; }
+    wchar_t *pth = Utf8ToWChar(path);
+    if (pth == NULL) {
+        LOG_ERROR("%s", "Failed to create directory due to failure in UTF8->UTF16 conversion!");
+        return -1;
+    }
 
+    if (CreateDirectoryW(pth, NULL)) { return 0; }
     DWORD err = GetLastError();
+
     if (err == ERROR_ALREADY_EXISTS) { return 0; }
     if (err == ERROR_PATH_NOT_FOUND) { return -1; }
 
@@ -85,7 +97,13 @@ static i32 CreateDirectoryWin(const char *path) {
 }
 
 static bool PathExistsWin(const char *path) {
-    DWORD attrs = GetFileAttributes(path);
+    wchar_t *pth = Utf8ToWChar(path);
+    if (pth == NULL) {
+        LOG_ERROR("%s", "Failed to check if directory exists due to failure in UTF8->UTF16 conversion!");
+        return false;
+    }
+
+    DWORD attrs = GetFileAttributesW(pth);
     if (attrs == INVALID_FILE_ATTRIBUTES) {
         LOG_DEBUG("Directory at <%s> not found", path);
         return false;
@@ -96,13 +114,39 @@ static bool PathExistsWin(const char *path) {
         return false;
     }
 
+    free(pth);
     return true;
+}
+
+static i32 gather_files_win(DynStrArr *target, const char *srcdir) {
+    (void)target;
+    DynStrArr *filevec = new_str_vec();
+    if (filevec == NULL) { return -1; }
+
+    wchar_t *pth = Utf8ToWChar(srcdir);
+    if (pth == NULL) {  return -1; }
+
+    WIN32_FIND_DATAW findData;
+    //HANDLE dirHandle = FindFirstFileW(pth, &findData);
+    wchar_t path[PATH_MAX] = { 0 };
+
+    do {
+        bool isRoot = wcscmp(findData.cFileName, L".") == 0; 
+        bool isParent = wcscmp(findData.cFileName, L"..") == 0;
+        if (isRoot || isParent) { continue; }
+
+        wprintf(path, sizeof(path), "%s", pth);
+        //join_path(char *restrict path, const char *restrict child)
+
+        //bool 
+    } while (0);
+
+    return 0;
 }
 
 #else
 
 #include <errno.h>
-#include <stdlib.h>
 #include <dirent.h>
 #include <unistd.h>
 #include <sys/stat.h>
@@ -332,14 +376,15 @@ char* get_obj_name(char *const files_ptr, char *const builddir) {
         memcpy(tmp_buf, base_start, base_len);
 
         tmp_buf[base_len] = '\0';
-        strcat_cross(tmp_buf, bufsize, ".o");
+        strcat_cross(tmp_buf, bufsize, OBJ_EXT);
     } else {
         memcpy(tmp_buf, base_start, strlen(base_start));
         tmp_buf[strlen(base_start)] = '\0';
-        strcat_cross(tmp_buf, bufsize, ".o");
+        strcat_cross(tmp_buf, bufsize, OBJ_EXT);
     }
 
-    snprintf(final_buf, sizeof(final_buf), "%s/%s", builddir, tmp_buf);
+    snprintf(final_buf, sizeof(final_buf), "%s", builddir);
+    join_path(final_buf, tmp_buf);
     return strdup_cross(final_buf);
 }
 
@@ -354,6 +399,11 @@ void join_path(char *restrict path, const char *restrict child) {
 }
 
 i32 create_directory(const char *path) {
+    if (path == NULL) {
+        LOG_ERROR("%s", "Failed to create directory, directory string was NULL!");
+        return -1;
+    }
+
     #ifndef _MSC_VER
     return (mkdir(path, 0755) == 0 || errno == EEXIST) ? 0 : -1;
 

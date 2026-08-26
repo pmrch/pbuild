@@ -42,6 +42,8 @@ void free_thread_pool(ThreadPool *tpool);
 // clang-format on
 
 // Task-related functions
+#ifndef _MSC_VER
 i32 prepare_task_unix(posix_spawn_file_actions_t *actions, i32 out_pipe[2], i32 err_pipe[2]);
+#endif
 
 #endif

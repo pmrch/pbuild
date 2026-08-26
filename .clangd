@@ -7,3 +7,42 @@ Diagnostics:
     - empty-translation-unit
     - unused-macro
     - -Wunused-macros
+
+---
+
+# Mute header/target errors when viewing POSIX code on Windows
+If:
+  PathMatch: .*/.*_posix\.c|.*/unix/.*
+
+CompileFlags:
+  Add:
+    - "--target=x86_64-pc-linux-gnu"
+    - "-D__unix__"
+    - "-D__linux__"
+    - "-Wno-implicit-function-declaration"
+    - "-Wno-implicit-int"
+    - "-ferror-limit=0"
+  Remove:
+    - "/MT*"
+    - "/std:*"
+
+Diagnostics:
+  Suppress:
+    - pp_file_not_found
+    - unknown_typename
+    - undeclared_var_use
+    - unknown_typename_suggest
+
+---
+# Target MSVC ABI when viewing Windows code on Linux
+If:
+  PathMatch: .*/.*_win32\.c|.*/win32/.*
+
+CompileFlags:
+  Add:
+    - "--target=x86_64-pc-windows-msvc"
+    - "-fms-extensions"
+
+Diagnostics:
+  Suppress:
+    - pp_file_not_found

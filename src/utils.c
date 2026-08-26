@@ -66,6 +66,33 @@ const char* get_best_isa(void) {
     if (f.sse2)    return "/arch:SSE2";
     return "";
 }
+
+wchar_t* Utf8ToWChar(const char *utf8Str) {
+    if (utf8Str == NULL) {
+        LOG_ERROR("%s", "Failed to convert to UTF16, passed in NULL!");
+        return NULL;
+    }
+
+    i32 wideLen = MultiByteToWideChar(CP_UTF8, 0, utf8Str, -1, NULL, 0);
+    if (wideLen == 0) {
+        LOG_ERROR("%s", "Provided string was not valid UTF8!");
+        return NULL;
+    }
+
+    wchar_t *wideStr = (wchar_t *)malloc((usize)wideLen * sizeof(wchar_t));
+    if (wideStr == NULL) {
+        LOG_ERROR("%s", "Failed to allocate memory for target UTF16 string buffer!");
+        return NULL;
+    }
+
+    if (MultiByteToWideChar(CP_UTF8, 0, utf8Str, -1, wideStr, wideLen) == 0) {
+        free(wideStr);
+        LOG_ERROR("%s", "Failed to convert UTF8 to UTF16!");
+        return NULL;
+    }
+
+    return wideStr;
+}
 #endif
 
 SplitString* split(const char *str, i32 chr) {
