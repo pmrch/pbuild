@@ -1,3 +1,9 @@
+/*  
+ * We do not wish to unnecessarily pollute what gets compiled
+ * and also we want to have clangd ignore this code on incompatible platform
+*/
+
+#ifdef _MSC_VER
 #define WIN32_LEAN_AND_MEAN
 
 #include <Windows.h>
@@ -66,3 +72,4 @@ bool is_system_mimalloc_available(const CompilerOptions opts, const CompilerConf
     system("vcpkg --version");
     return false;
 }
+#endif

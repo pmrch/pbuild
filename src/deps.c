@@ -4,8 +4,10 @@
 
 #include <stdbool.h>
 #include <string.h>
+#include <dirent.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <errno.h>
 
 #include "deps.h"
 #include "flags.h"
@@ -18,14 +20,7 @@
 #undef strrchr
 #undef strstr
 
-#ifdef _MSC_VER
-
-
-#else
-#include <dirent.h>
-#include <errno.h>
-
-static bool is_mimalloc_available_unix(const CompilerOptions opts) {
+bool is_mimalloc_available(const CompilerOptions opts) {
     if (opts.mimalloc_lib_path == NULL || *opts.mimalloc_lib_path == '\0') {
         LOG_ERROR("%s", "Cannot check the presence of mimalloc, lib path provided was NULL!");
         return false;
@@ -76,7 +71,7 @@ static bool is_mimalloc_available_unix(const CompilerOptions opts) {
     return true;
 }
 
-static bool is_system_mimalloc_available_unix(const CompilerOptions opts, const CompilerConfig cfg, char *restrict flag, const usize flag_size) {
+bool is_system_mimalloc_available(const CompilerOptions opts, const CompilerConfig cfg, char *restrict flag, const usize flag_size) {
     char *compiler = get_compiler(opts, cfg);
 
     if (compiler == NULL) {
@@ -115,5 +110,3 @@ static bool is_system_mimalloc_available_unix(const CompilerOptions opts, const 
     if (return_code) { snprintf(flag, flag_size, "%s", str_buf);}
     return return_code;
 }
-
-#endif

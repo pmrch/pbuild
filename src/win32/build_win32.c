@@ -1,3 +1,9 @@
+/*  
+ * We do not wish to unnecessarily pollute what gets compiled
+ * and also we want to have clangd ignore this code on incompatible platform
+*/
+
+#ifdef _MSC_VER
 #include "build.h"
 
 void *compile_one(void *const args)  {
@@ -7,7 +13,7 @@ void *compile_one(void *const args)  {
     }
 
     CompileArgs const *arguments = (CompileArgs const *)args;
-    SplitString *argv = split(arguments->final_cmd, (i32)' ');
+    SplitString *argv = split(arguments->final_cmd, ' ');
     if (argv == NULL) { 
         perror("Failed to split argv!");
         return NULL;
@@ -59,3 +65,4 @@ i32 compile_project(DynStrArr *src_files, const char *cmd, usize num_jobs, const
 
     return 0;
 }
+#endif

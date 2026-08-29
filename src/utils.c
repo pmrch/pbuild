@@ -14,87 +14,6 @@
 
 #undef strchr
 
-#ifdef _MSC_VER
-#include <intrin.h>
-#include <corecrt.h>
-#include <stdbool.h>
-#include <immintrin.h>
-
-static void cpuid(i32 leaf, i32 subleaf, i32 out[4]) {
-    __cpuidex(out, leaf, subleaf);
-}
-
-static CpuFeatures get_supported_isa() {
-    CpuFeatures f = {0};
-    i32 cpuInfo[4];
-
-    // Get Leaf 1
-    cpuid(1, 0, cpuInfo);
-    f.sse2 = (cpuInfo[3] & (1 << 26)) != 0;
-
-    bool osxsave = (cpuInfo[2] & (1 << 27)) != 0;
-    bool avx     = (cpuInfo[2] & (1 << 28)) != 0;
-    if (!(osxsave && avx)) { return f; }
-
-    // OS support check for AVX registers
-    usize xcr0 = _xgetbv(0);
-    bool ymm_enabled = (xcr0 & 0x6) == 0x6;
-    if (!ymm_enabled) { return f; }
-
-    f.avx = true;
-
-    // Get Leaf 7
-    cpuid(7, 0, cpuInfo);
-    if (cpuInfo[1] & (1 << 5)) {
-        f.avx2 = true;
-    }
-
-    bool zmm_enabled = (xcr0 & 0xE6) == 0xE6;
-    if (zmm_enabled && (cpuInfo[1] & (1 << 16))) {
-        f.avx512f = true;
-    }
-
-    return f;
-}
-
-const char* get_best_isa(void) {
-    CpuFeatures f = get_supported_isa();
-
-    if (f.avx512f) return "/arch:AVX512";
-    if (f.avx2)    return "/arch:AVX2";
-    if (f.avx)     return "/arch:AVX";
-    if (f.sse2)    return "/arch:SSE2";
-    return "";
-}
-
-wchar_t* Utf8ToWChar(const char *utf8Str) {
-    if (utf8Str == NULL) {
-        LOG_ERROR("%s", "Failed to convert to UTF16, passed in NULL!");
-        return NULL;
-    }
-
-    i32 wideLen = MultiByteToWideChar(CP_UTF8, 0, utf8Str, -1, NULL, 0);
-    if (wideLen == 0) {
-        LOG_ERROR("%s", "Provided string was not valid UTF8!");
-        return NULL;
-    }
-
-    wchar_t *wideStr = (wchar_t *)malloc((usize)wideLen * sizeof(wchar_t));
-    if (wideStr == NULL) {
-        LOG_ERROR("%s", "Failed to allocate memory for target UTF16 string buffer!");
-        return NULL;
-    }
-
-    if (MultiByteToWideChar(CP_UTF8, 0, utf8Str, -1, wideStr, wideLen) == 0) {
-        free(wideStr);
-        LOG_ERROR("%s", "Failed to convert UTF8 to UTF16!");
-        return NULL;
-    }
-
-    return wideStr;
-}
-#endif
-
 SplitString* split(const char *str, i32 chr) {
     if (str == NULL) {
         LOG_ERROR("%s", "Cannot split string, provided NULL!");
@@ -273,7 +192,7 @@ i32 free_all_no_vargs(ToFree objects[], const usize count) {
 }
 
 bool contains_str(const char **str_arr, const usize num_elem, const char *str) {
-    if (str_arr == NULL) { return false; }
+    if (str_arr == NULL || str == NULL || *str == '\0') { return false; }
 
     for (usize i = 0; i < num_elem; i++) {
         if (*str_arr[i] != '\0' && strcmp(str_arr[i], str) == 0) {
@@ -282,6 +201,66 @@ bool contains_str(const char **str_arr, const usize num_elem, const char *str) {
     }
 
     return false;
+}
+
+bool contains_str_len(const char **str_arr, const usize num_elem, const char *str, const usize len) {
+    if (str_arr == NULL || str == NULL || *str == '\0') { return false; }
+
+    for (usize i = 0; i < num_elem; i++) {
+        if (*str_arr[i] != '\0' && strncmp(str_arr[i], str, len) == 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool contains_raw(const void **src, const usize num_elem, const void *target, const usize len/*, const char *f*/) {
+    if (src == NULL || target == NULL || *(const char*)(target) == '\0') { return false; }
+
+    for (usize i = 0; i < num_elem; i++) {
+        if (src[i] == NULL) { break; }
+        usize i_len = strlen((const char *)src[i]);
+        usize real_len = len <= i_len ? len : i_len;
+
+        if ((*(const char *)src[i] != '\0') && memcmp(src[i], target, real_len) == 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool endswith(const char *const str, const char *const end) {
+    if (str == NULL || end == NULL) {
+        LOG_ERROR("%s", "Cannot check string ending, NULL was provided!");
+        return false;
+    }
+
+    if (*str == '\0' || *end == '\0') {
+        LOG_ERROR("%s", "Cannot check string ending, either of them was empty!");
+        return false;
+    }
+
+    usize len = strlen(str);
+    usize end_len = strlen(end);
+
+    if (len == end_len) { return strcmp(str, end) == 0; }
+    if (end_len > len) { 
+        LOG_ERROR("%s", "Cannot check string ending, ending was longer than the string");
+        return false; 
+    }
+
+    const char* ptr = str;
+    ptr += ((len - 1) - (end_len - 1));
+
+    //printf("Comparing \"%s\" and \"%s\"\n", ptr, end);
+    for (u32 i = 0; i < end_len; i++) {
+        if (*ptr != end[i]) { return false; }
+        ++ptr;
+    }
+
+    return true;
 }
 
 void free_split(SplitString* ss) {
@@ -301,11 +280,11 @@ void free_split(SplitString* ss) {
 
     LOG_VERBOSE("Freeing string array of SplitString at <%p>", (void*)ss->strings);
     free(ss->strings);
-    LOG_DEBUG("%s", "Freed string array of SplitString");
+    //LOG_DEBUG("%s", "Freed string array of SplitString");
 
     LOG_VERBOSE("Freeing SplitString at <%p>", (void*)ss);
     free(ss);
-    LOG_DEBUG("%s", "Freed split string successfully!");
+    //LOG_DEBUG("%s", "Freed split string successfully!");
 }
 
 // If a sequence of whitespace is found, they get reduced to a singular whitespace
