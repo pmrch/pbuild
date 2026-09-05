@@ -89,7 +89,9 @@ i32 main(i32 argc, const char **argv) {
     Cflags *compilation_flags = join_cflags(*opts, *cfg);
     normalize_whitespaces(compilation_flags->flags);
     //fprintf(stderr, "Final compilation command: %s\n", compilation_flags->flags);
-    compile_code(compilation_flags->flags, cwd, get_num_cpu());
+
+    usize obj_str_len = 0;
+    compile_code(compilation_flags->flags, cwd, get_num_cpu(), &obj_str_len);
 
     char *linker_flags = construct_ldflags(*opts, *cfg, compilation_flags->compiler);
     normalize_whitespaces(linker_flags);

@@ -99,9 +99,8 @@ bool path_exists(const char *path) {
     return true;
 }
 
-// DON'T UNCOMMENT CODE, NOT WORKING!
-i32 gather_files(DynStrArr *target, const char *srcdir/*, const char *include_path*/) {
-    if (target == NULL || target->data == NULL || srcdir == NULL || *srcdir == '\0' /*|| include_path == NULL || *include_path == '\0'*/) {
+i32 gather_files(DynStrArr *target, const char *srcdir) {
+    if (target == NULL || target->data == NULL || srcdir == NULL || *srcdir == '\0') {
         LOG_ERROR("%s", "Couldn't gather files, one of the provided arguments was NULL or empty!");
         return -1;
     }
@@ -112,24 +111,14 @@ i32 gather_files(DynStrArr *target, const char *srcdir/*, const char *include_pa
         return -1;
     }
 
-    // LOG_DEBUG("include_path: %s", include_path);
     usize src_len = strlen(srcdir);
-    // usize incl_len = strlen(include_path);
-
     DynStrArr *filevec = new_str_vec();
     if (filevec == NULL) { return -1; }
 
     struct dirent *entry = NULL;
     char path[PATH_MAX] = { 0 };
 
-    /*
-    char ipath[PATH_MAX] = { 0 };
-    memcpy(ipath, include_path, incl_len);
-    ipath[incl_len] = '\0';
-
-    LOG_DEBUG("ipath: %s", ipath);
-    */
-
+    LOG_DEBUG("Gathering files in %s", srcdir);
     while ((entry = readdir(dir)) != NULL) {
         if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
             //LOG_DEBUG("Skipping reading <%s>", entry->d_name);
@@ -150,8 +139,7 @@ i32 gather_files(DynStrArr *target, const char *srcdir/*, const char *include_pa
             || endswith(entry->d_name, ".cpp")
             || endswith(entry->d_name, ".cxx");
 
-        // Decommissioned commented code
-        if (is_file(entry, srcdir) && ends_correctly && !is_win_src(path/*, ipath*/)) {
+        if (is_file(entry, srcdir) && ends_correctly) {
             str_vec_push(target, path);
             continue;
         }
@@ -160,10 +148,7 @@ i32 gather_files(DynStrArr *target, const char *srcdir/*, const char *include_pa
     closedir(dir);
     dir = NULL;
 
-    for (usize i = 0; i < filevec->len; i++) {
-        gather_files(target, filevec->data[i]/*, include_path*/);
-    }
-
+    for (usize i = 0; i < filevec->len; i++) { gather_files(target, filevec->data[i]); }
     free_str_vec(filevec);
     return 0;
 }

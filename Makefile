@@ -42,11 +42,11 @@ DEBUG = -fsanitize=address -O0 -g
 POSIX = -D_DEFAULT_SOURCE
 
 LOG_LEVEL ?= 0
-CFLAGS = -std=c23 $(STRICT_FLAGS) $(POSIX) -Iinclude -MMD -MP -DLOG_LEVEL=$(LOG_LEVEL) $(DEBUG)
+CFLAGS = -std=c23 $(STRICT_FLAGS) $(POSIX) -Iinclude -MMD -MP -DLOG_LEVEL=$(LOG_LEVEL) $(OPTIMIZED)
 
 # Linker flags
-#LDFLAGS = -flto -static
-LDFLAGS = -fsanitize=address
+LDFLAGS = -flto -static
+#LDFLAGS = -fsanitize=address
 
 # Target definition
 ALL_SRC := $(shell find src -name '*.c')

@@ -1,0 +1,32 @@
+[project]
+name = "pbuild"
+version = "0.1.0"
+type = "executable"
+
+[toolchain]
+cc = "clang"
+cxx = "clang++"
+std = "c23"
+
+[build]
+output = "build"
+includes = ["include"]
+sources = [{ path = "src", recursive = true }]
+
+[profiles.debug]
+optimization = 0
+c_flags = ["-g", "-fsanitize=address,undefined"]
+cxx_flags = ["-g", "-fsanitize=address,undefined"]
+
+[profiles.release]
+optimization = 3
+c_flags = ["-march=native", "-DNDEBUG"]
+cxx_flags = ["-march=native", "-std=c++23", "-DNDEBUG"]
+
+[linker]
+mode = "full_static"
+libs = ["pthread"]
+
+[lint]
+strictness = "strict" # Available are strict, moderate, basic, lazy
+#flags = [] # Override the original flags
