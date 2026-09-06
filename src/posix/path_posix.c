@@ -42,6 +42,28 @@ static bool is_dir(struct dirent *entry, const char *path) {
     return S_ISDIR(st.st_mode);
 }
 
+static bool is_win_src(const char *path) {
+    bool filename_win = strstr(path, "_win") != NULL || strstr(path,"_msvc") != NULL;
+    bool is_win_dir = false;
+
+    SplitString *ss = split(path, PATH_SEP[0]);
+    if (ss == NULL) { return false; }
+
+    for (usize i = 0; i < ss->num_split; i++) {
+        bool windir = strstr(ss->strings[i], "win") != NULL;
+        bool win32dir = strstr(ss->strings[i], "win32") != NULL;
+        bool msvcdir = strstr(ss->strings[i], "msvc") != NULL;
+
+        if (win32dir || windir || msvcdir) {
+            is_win_dir = true;
+            break;
+        }
+    }
+
+    if (filename_win || is_win_dir) { return true; }
+    return false;
+}
+
 // Returned buffer is malloc()'d by getcwd(), so caller must free() it
 char* get_cwd(void) {
     char *buffer = (char*)malloc(PATH_MAX);
@@ -99,8 +121,8 @@ bool path_exists(const char *path) {
     return true;
 }
 
-i32 gather_files(DynStrArr *target, const char *srcdir) {
-    if (target == NULL || target->data == NULL || srcdir == NULL || *srcdir == '\0') {
+i32 gather_files(DynStrArr *target, const char *srcdir, Lang language) {
+    if (target == NULL || target->data == NULL) {
         LOG_ERROR("%s", "Couldn't gather files, one of the provided arguments was NULL or empty!");
         return -1;
     }
@@ -113,7 +135,10 @@ i32 gather_files(DynStrArr *target, const char *srcdir) {
 
     usize src_len = strlen(srcdir);
     DynStrArr *filevec = new_str_vec();
-    if (filevec == NULL) { return -1; }
+    if (filevec == NULL) { 
+        closedir(dir);
+        return -1; 
+    }
 
     struct dirent *entry = NULL;
     char path[PATH_MAX] = { 0 };
@@ -134,12 +159,10 @@ i32 gather_files(DynStrArr *target, const char *srcdir) {
             continue;
         }
 
-        bool ends_correctly = endswith(entry->d_name, ".c") 
-            || endswith(entry->d_name, ".cc") 
-            || endswith(entry->d_name, ".cpp")
-            || endswith(entry->d_name, ".cxx");
+        bool ends_correctly = language == C ? endswith(entry->d_name, ".c")
+            : endswith(entry->d_name, ".cc") || endswith(entry->d_name, ".cpp") || endswith(entry->d_name, ".cxx");
 
-        if (is_file(entry, srcdir) && ends_correctly) {
+        if (is_file(entry, srcdir) && ends_correctly && !is_win_src(path)) {
             str_vec_push(target, path);
             continue;
         }
@@ -148,7 +171,12 @@ i32 gather_files(DynStrArr *target, const char *srcdir) {
     closedir(dir);
     dir = NULL;
 
-    for (usize i = 0; i < filevec->len; i++) { gather_files(target, filevec->data[i]); }
+    for (usize i = 0; i < filevec->len; i++) { 
+        if (gather_files(target, filevec->data[i], language) != 0) {
+            LOG_ERROR("Recursive search in %s failed", filevec->data[i]);
+        }
+    }
+
     free_str_vec(filevec);
     return 0;
 }

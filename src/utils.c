@@ -215,22 +215,6 @@ bool contains_str_len(const char **str_arr, const usize num_elem, const char *st
     return false;
 }
 
-bool contains_raw(const void **src, const usize num_elem, const void *target, const usize len/*, const char *f*/) {
-    if (src == NULL || target == NULL || *(const char*)(target) == '\0') { return false; }
-
-    for (usize i = 0; i < num_elem; i++) {
-        if (src[i] == NULL) { break; }
-        usize i_len = strlen((const char *)src[i]);
-        usize real_len = len <= i_len ? len : i_len;
-
-        if ((*(const char *)src[i] != '\0') && memcmp(src[i], target, real_len) == 0) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
 bool endswith(const char *const str, const char *const end) {
     if (str == NULL || end == NULL) {
         LOG_ERROR("%s", "Cannot check string ending, NULL was provided!");

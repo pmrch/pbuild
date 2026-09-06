@@ -83,7 +83,7 @@ i32 main(i32 argc, const char **argv) {
     CompilerOptions *opts = parse_compiler_flags(argc, argv);
     if (opts == NULL || cfg == NULL) {
         LOG_ERROR("%s", "Failed to setup options and default config!");
-        return(FREE_ALL(TO_FREE(cfg, free_compiler_config), TO_DFREE(cwd), TO_DFREE(opts->mimalloc_lib_path), TO_DFREE(opts)));
+        return(FREE_ALL(TO_FREE(cfg, free_compiler_config), TO_DFREE(cwd), TO_DFREE(opts)));
     }
 
     Cflags *compilation_flags = join_cflags(*opts, *cfg);
@@ -91,7 +91,7 @@ i32 main(i32 argc, const char **argv) {
     //fprintf(stderr, "Final compilation command: %s\n", compilation_flags->flags);
 
     usize obj_str_len = 0;
-    compile_code(compilation_flags->flags, cwd, get_num_cpu(), &obj_str_len);
+    compile_code(compilation_flags->flags, cwd, get_num_cpu(), &obj_str_len, opts->lang);
 
     char *linker_flags = construct_ldflags(*opts, *cfg, compilation_flags->compiler);
     normalize_whitespaces(linker_flags);

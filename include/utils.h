@@ -157,13 +157,8 @@ i32 strcat_cross(char *restrict dest, size_t dest_size, const char *restrict src
 i32 strcasecmp_cross(const char *restrict s1, const char *restrict s2);
 i32 strncasecmp_cross(const char *restrict s1, const char *restrict s2, const usize char_count);
 
-// bool contains_raw(const void **src, const usize num_elem, const void *target, const usize len);
-bool contains_raw(const void **src, const usize num_elem, const void *target, const usize len /*, const char *f*/);
-
 bool contains_str_len(const char **str_arr, const usize num_elem, const char *str, const usize len);
 bool contains_str(const char **str_arr, const usize num_elem, const char *str);
 bool endswith(const char *const str, const char *const end);
-
-bool is_win_src(const char *const path /*, const char *const include_path*/);
 
 #endif

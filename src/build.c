@@ -26,7 +26,7 @@ static i32 prepare_build(char *restrict path, const usize buf_size, const char *
     return 0;
 }
 
-i32 compile_code(const char *base_cmd, const char *cwd, const usize num_jobs, usize *obj_len) {
+i32 compile_code(const char *base_cmd, const char *cwd, const usize num_jobs, usize *obj_len, Lang language) {
     LOG_INFO("%s", "Starting project compilation");
     if (base_cmd == NULL || cwd == NULL) {
         LOG_ERROR("%s", "Can't compile code, no cwd or base command was provided!");
@@ -46,7 +46,7 @@ i32 compile_code(const char *base_cmd, const char *cwd, const usize num_jobs, us
     join_path(path_buf, "src");
     LOG_DEBUG("path_buf: %s", path_buf);
 
-    i32 files_gathered = gather_source_files(target, path_buf);
+    i32 files_gathered = gather_source_files(target, path_buf, language);
     if (files_gathered != 0 || prepared_dest != 0) {
         free_str_vec(target);
         return -1;

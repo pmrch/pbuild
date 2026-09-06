@@ -35,8 +35,8 @@ bool path_exists(const char *path);
 bool is_path_valid(const char *path);
 
 i32 create_directory(const char *path);
-i32 gather_source_files(DynStrArr *target, const char *srcdir /*, const char *include_dir*/);
-i32 gather_files(DynStrArr *target, const char *srcdir /*, const char *include_path*/);
+i32 gather_source_files(DynStrArr *target, const char *srcdir, Lang language);
+i32 gather_files(DynStrArr *target, const char *srcdir, Lang language);
 
 void join_path(char *restrict path, const char *restrict child);
 

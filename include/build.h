@@ -25,6 +25,7 @@ typedef struct {
     char       *stdout_;
     char       *stderr_;
     atomic_u16 *running;
+    atomic_u64 *counter;
     u16         thread_id;
 } CompileArgs;
 
@@ -36,7 +37,7 @@ i32 link_execurtable(chr *const objects, usize obj_num, chr *const cmd, chr *con
 void* compile_one(void *const args);
 // clang-format on
 
-i32  compile_code(const char *base_cmd, const char *cwd, const usize num_jobs, usize *obj_len);
+i32  compile_code(const char *base_cmd, const char *cwd, const usize num_jobs, usize *obj_lenm, Lang language);
 void fill_compile_args(CompileArgs *args, mutex *mut, u16 thread_id, atomic_u16 *running);
 
 // bool has_msvc_headers(const char *const path, char *headers[MAX_HEADERS]);

@@ -16,6 +16,7 @@
 #include <sys/mman.h>
 
 // Dclarations
+#include "thread.h"
 #include "utils.h"
 #include "build.h"
 #include "path.h"
@@ -50,9 +51,12 @@ void *compile_one(void *const args) {
     }
 
     pid_t pid;
-    /*pthread_mutex_lock(arguments->lock);
-    LOG_INFO("Compiling %s", arguments->final_cmd);
-    pthread_mutex_unlock(arguments->lock);*/
+    const char *target_path = argv->strings[argv->num_split - 1];
+
+    pthread_mutex_lock(arguments->lock);
+    printf("\x1b[32m[%zu/%zu]\x1b[0m Building C object %s\n", atomic_load(arguments->counter), argv->num_split, target_path);
+    atomic_fetch_add(arguments->counter, 1);
+    pthread_mutex_unlock(arguments->lock);
 
     i32 status = posix_spawnp(&pid, argv->strings[0], &actions, NULL, argv->strings, environ);
     waitpid(pid, &status, 0);
@@ -110,12 +114,17 @@ i32 compile_project(DynStrArr *src_files, const char *cmd, usize num_jobs, const
     usize remaining = src_files->len;
     usize thread_id = 0;
 
+    atomic_u64 file_counter;
+    atomic_init(&file_counter, 1);
+
     LOG_DEBUG("Running compilation of %zu files", src_files->len);
+
     while (remaining > 0) {
         LOG_DEBUG("Iteration %zu", src_files->len - remaining);
         if (atomic_load(&tpool->running) < len) {
             CompileArgs *args = (CompileArgs *)malloc(sizeof(CompileArgs));
             if (args == NULL) { free_thread_pool(tpool); return -1; }
+            args->counter = &file_counter;
 
             char *target_dir = get_obj_name(*files_ptr, build_dir);
             *total_len += strlen(target_dir);
@@ -147,10 +156,7 @@ i32 compile_project(DynStrArr *src_files, const char *cmd, usize num_jobs, const
         } else { usleep(500); }
     }
 
-    LOG_DEBUG("EXITED THE FIRST LOOP ON THREAD ID %zu!", thread_id);
     while (thread_id > 0) { pthread_join(tpool->pool[--thread_id], NULL); }
-
-    LOG_DEBUG("EXITED THE SECOND LOOP ON THREAD ID %zu!", thread_id);
     free_thread_pool(tpool);
     return 0;
 }

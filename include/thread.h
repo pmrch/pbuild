@@ -21,6 +21,7 @@ typedef HANDLE           thread;
 
 // Convenient definitions
 typedef atomic_uint_fast16_t atomic_u16;
+typedef atomic_uint_fast64_t atomic_u64;
 
 // Structy definitions
 typedef struct {

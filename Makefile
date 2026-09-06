@@ -26,7 +26,7 @@ STRICT_FLAGS_CLANG = -Wall -Wextra -Wpedantic -Werror -Wuninitialized -Wold-styl
 	-Wnull-dereference -Wmissing-prototypes -Wstrict-prototypes -Wconversion -Wredundant-decls -Wvla      \
 	-Wshadow -Wundef -Wformat=2 -Wformat-security -Wwrite-strings -Wdouble-promotion -Wfloat-equal        \
 	-Wswitch-enum -Wswitch-default -Wunused -Wunused-function -Wunused-variable -Wunused-parameter        \
-	-Wno-padded -Wno-declaration-after-statement -Weverything -Wno-unsafe-buffer-usage -Wno-keyword-macro \
+	-Weverything -Wno-declaration-after-statement -Wno-unsafe-buffer-usage -Wno-keyword-macro -Wno-padded \
 	-Wno-disabled-macro-expansion -Wno-unused-macros
 
 # Select strict flags based on active compiler
